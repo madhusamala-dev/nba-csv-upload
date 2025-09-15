@@ -49,11 +49,16 @@ export const CSVUploader = ({ onDataUpload }: CSVUploaderProps) => {
         if (header === 'course') {
           courseData.courseCode = value;
         } else if (header.startsWith('po')) {
-          const numValue = parseFloat(value);
-          if (isNaN(numValue) || numValue < 1.0 || numValue > 3.0) {
-            throw new Error(`Row ${i + 1}, ${header.toUpperCase()}: Value "${value}" must be between 1.0 and 3.0`);
+          // Handle empty values or values that should be treated as "no value"
+          if (value === '' || value.toLowerCase() === 'na' || value.toLowerCase() === 'n/a' || value === '-') {
+            (courseData as Record<string, number>)[header] = 0;
+          } else {
+            const numValue = parseFloat(value);
+            if (isNaN(numValue) || (numValue !== 0 && (numValue < 1.0 || numValue > 3.0))) {
+              throw new Error(`Row ${i + 1}, ${header.toUpperCase()}: Value "${value}" must be between 1.0 and 3.0, or empty/NA for no value`);
+            }
+            (courseData as Record<string, number>)[header] = numValue === 0 ? 0 : Math.round(numValue * 10) / 10;
           }
-          (courseData as Record<string, number | string>)[header] = Math.round(numValue * 10) / 10;
         }
       });
 
@@ -97,9 +102,9 @@ export const CSVUploader = ({ onDataUpload }: CSVUploaderProps) => {
   const downloadSampleCSV = () => {
     const sampleData = [
       'Course,PO1,PO2,PO3,PO4,PO5,PO6,PO7,PO8,PO9,PO10,PO11,PO12',
-      'C111,3.0,2.5,1.2,2.8,2.0,1.5,3.0,2.3,1.7,2.9,2.1,2.6',
-      'C112,2.4,3.0,2.2,1.8,2.7,2.1,1.5,2.9,2.3,1.6,2.8,3.0',
-      'C113,1.3,2.1,2.9,2.4,1.7,2.8,2.2,1.9,2.6,2.0,1.4,1.8'
+      'C111,3.0,2.5,,2.8,2.0,,3.0,2.3,,2.9,2.1,2.6',
+      'C112,2.4,,2.2,1.8,2.7,2.1,,2.9,2.3,,2.8,3.0',
+      'C113,,2.1,2.9,2.4,,2.8,2.2,,2.6,2.0,,1.8'
     ].join('\n');
 
     const blob = new Blob([sampleData], { type: 'text/csv' });
@@ -173,7 +178,8 @@ export const CSVUploader = ({ onDataUpload }: CSVUploaderProps) => {
               <li>First row must contain headers: Course, PO1, PO2, PO3, PO4, PO5, PO6, PO7, PO8, PO9, PO10, PO11, PO12</li>
               <li>Course column should contain course codes (e.g., C111, C112)</li>
               <li>PO values must be decimal numbers between 1.0 and 3.0</li>
-              <li>All columns are required</li>
+              <li><strong>For no value:</strong> Leave cell empty, use "NA", "N/A", or "-"</li>
+              <li>Empty PO cells will display the PO name (e.g., "PO1", "PO2")</li>
             </ul>
           </div>
         </div>
